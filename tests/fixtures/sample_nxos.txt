@@ -1,0 +1,119 @@
+hostname nx-leaf1
+!
+feature bgp
+feature ospf
+feature interface-vlan
+feature lacp
+!
+vrf context CUST-A
+ rd 65001:100
+ address-family ipv4 unicast
+  route-target import 65001:100
+  route-target export 65001:100
+!
+username admin password 5 NxAdminSecret
+!
+interface loopback0
+ description RID
+ ip address 10.1.1.1/32
+ ip router ospf 1 area 0
+!
+interface mgmt0
+ description oob management
+ ip address 192.0.2.20/24
+ ip access-group ACL-MGMT in
+!
+interface Ethernet1/1
+ description CUST-A uplink
+ no switchport
+ vrf member CUST-A
+ channel-group 10 mode active
+!
+interface Ethernet1/2
+ description CUST-A uplink
+ no switchport
+ vrf member CUST-A
+ channel-group 10 mode active
+!
+interface Ethernet1/3
+ description spare
+ shutdown
+ ip address 10.30.30.1/30
+!
+interface Ethernet1/4
+ description single member
+ channel-group 20 mode on
+!
+interface port-channel10
+ description CUST-A lag
+ no switchport
+ vrf member CUST-A
+ ip address 10.10.10.1/30
+ lacp min-links 1
+ mtu 9216
+ ip router ospf 1 area 0
+ ip ospf network point-to-point
+ ip ospf cost 10
+ ip ospf message-digest-key 1 md5 NxOspfSecret
+!
+interface port-channel20
+ description single-member po
+!
+interface Vlan100
+ description overlap-test
+ vrf member CUST-A
+ ip address 10.10.10.2/30
+!
+router bgp 65001
+ router-id 10.1.1.1
+ address-family ipv4 unicast
+  network 10.1.1.1/32
+ neighbor 10.1.1.2
+  remote-as 65001
+  update-source loopback0
+  password 7 NxBgpSecret
+  address-family ipv4 unicast
+   route-map RM-IBGP-IN in
+   route-map RM-IBGP-OUT out
+   next-hop-self
+ neighbor 10.1.1.3
+  remote-as 65002
+  update-source loopback0
+  ebgp-multihop 2
+  shutdown
+ neighbor 172.16.8.1
+  remote-as 65009
+  update-source loopback0
+  description eBGP missing multihop
+ vrf CUST-A
+  neighbor 10.10.10.2
+   remote-as 65100
+!
+router ospf 1
+ router-id 10.1.1.1
+ area 0 authentication message-digest
+ area 10 stub
+ network 10.30.30.0/30 area 10
+ passive-interface default
+ redistribute static route-map RM-UNUSED
+!
+ip access-list ACL-MGMT
+ 10 permit ip 192.0.2.0/24 any
+ 20 deny ip any any
+!
+ip access-list ACL-OPEN
+ 10 permit ip any any
+!
+route-map RM-IBGP-IN permit 10
+  match ip address ACL-MGMT
+  set local-preference 200
+route-map RM-IBGP-OUT permit 10
+  set community 65001:1
+route-map RM-UNUSED permit 10
+!
+snmp-server community private rw
+!
+radius-server key 7 RadiusSecretValue
+!
+! Intentionally no ntp / aaa for hygiene findings
+end

@@ -1,0 +1,187 @@
+hostname xr-pe1
+!
+vrf CUST-A
+ rd 65001:100
+ address-family ipv4 unicast
+  import route-target
+   65001:100
+  !
+  export route-target
+   65001:100
+  !
+ !
+!
+username admin secret 5 SuperSecretHash
+enable secret 5 EnableSecretValue
+!
+interface Loopback0
+ description RID
+ ipv4 address 10.0.0.1 255.255.255.255
+!
+interface MgmtEth0/RP0/CPU0/0
+ description Management
+ ipv4 address 192.0.2.10 255.255.255.0
+ ipv4 access-group ACL-MGMT ingress
+!
+interface Bundle-Ether10
+ description CUST-A uplink
+ vrf CUST-A
+ ipv4 address 10.10.10.1 255.255.255.252
+ bundle minimum-active links 1
+ mtu 9216
+!
+interface Bundle-Ether20
+ description empty bundle
+!
+interface GigabitEthernet0/0/0/0
+ description CUST-A uplink member
+ vrf CUST-A
+ bundle id 10 mode active
+!
+interface GigabitEthernet0/0/0/1
+ description spare link
+ shutdown
+ ipv4 address 10.20.20.1 255.255.255.252
+!
+interface GigabitEthernet0/0/0/2
+ description second member
+ vrf CUST-A
+ bundle id 10 mode active
+!
+interface GigabitEthernet0/0/0/3
+ description orphan member
+ bundle id 99 mode active
+!
+interface TenGigE0/0/0/4
+ description single-member lag
+ bundle id 20 mode on
+!
+router bgp 65001
+ bgp router-id 10.0.0.1
+ bgp cluster-id 10.0.0.1
+ bgp log neighbor changes detail
+ address-family ipv4 unicast
+  network 10.0.0.1/32
+  redistribute connected
+ !
+ neighbor-group IBGP-CORE
+  remote-as 65001
+  update-source Loopback0
+  password 7 GroupSecret
+  address-family ipv4 unicast
+   route-policy IBGP-IN in
+   route-policy IBGP-OUT out
+   next-hop-self
+   route-reflector-client
+  !
+ !
+ neighbor 10.0.0.2
+  use neighbor-group IBGP-CORE
+  description iBGP RR client
+ !
+ neighbor 10.0.0.3
+  remote-as 65002
+  update-source Loopback0
+  ebgp-multihop 2
+  maximum-prefix 1000
+  shutdown
+ !
+ neighbor 172.16.1.2
+  remote-as 65003
+  description eBGP no multihop
+  update-source Loopback0
+ !
+ vrf CUST-A
+  address-family ipv4 unicast
+  !
+  neighbor 10.10.10.2
+   remote-as 65100
+   password 7 VrfPeerSecret
+   route-policy PASS-ALL in
+   route-policy CUST-A-OUT out
+  !
+ !
+!
+router ospf CORE
+ router-id 10.0.0.1
+ auto-cost reference-bandwidth 100000
+ area 0
+  authentication message-digest
+  interface Loopback0
+   passive enable
+   cost 1
+  !
+  interface Bundle-Ether10
+   network point-to-point
+   cost 10
+   message-digest-key 1 md5 OspfMd5Secret
+   hello-interval 1
+   dead-interval 4
+   bfd fast-detect
+  !
+ !
+ area 1
+  stub
+  interface GigabitEthernet0/0/0/1
+  !
+ !
+ redistribute bgp 65001
+!
+ipv4 access-list BLOCK-RFC1918
+ 10 deny ipv4 10.0.0.0/8 any
+ 20 permit ipv4 any any
+!
+ipv4 access-list ACL-MGMT
+ 10 permit ipv4 192.0.2.0/24 any
+ 20 deny ipv4 any any
+!
+prefix-set PS-CUST-A
+  10.10.10.0/30,
+  10.10.20.0/24
+end-set
+!
+prefix-set PS-UNUSED
+  203.0.113.0/24
+end-set
+!
+route-policy PASS-ALL
+  pass
+end-policy
+!
+route-policy IBGP-IN
+  if destination in PS-CUST-A then
+    pass
+  else
+    drop
+  endif
+end-policy
+!
+route-policy IBGP-OUT
+  apply TAG-CUST
+  pass
+end-policy
+!
+route-policy TAG-CUST
+  set community (65001:100) additive
+  pass
+end-policy
+!
+route-policy CUST-A-OUT
+  if destination in PS-MISSING then
+    drop
+  endif
+  pass
+end-policy
+!
+snmp-server community public RO
+!
+tacacs-server host 192.0.2.50
+ key 7 TacacsKeyValue
+!
+aaa authentication login default group tacacs+ local
+!
+-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEA0Z3VS5JJcds3xfn/fakekeymaterialhereonlyfortests
+-----END RSA PRIVATE KEY-----
+!
+end
