@@ -115,6 +115,10 @@ Severity-tagged rules, including:
 
 ### Supported `ask` queries
 
+All queries answer from the **config file only** — there is no device connection, so anything that requires live/runtime state (BGP session status, uptime, prefix counts, interface counters, etc.) is out of scope. For example, `show bgp neighbors` returns the *configured* neighbor statements (remote-as, update-source, route-maps, peer-group, shutdown, …), not live session state the way the IOS EXEC command of the same name would.
+
+BGP neighbor parsing only recognizes explicit static `neighbor <address>` statements. Dynamic/passive peering configured via `bgp listen range <prefix> neighbor-group <name>` (IOS-XR) or equivalent subnet-based dynamic-capable neighbors is **not** parsed, so `show bgp neighbors` will return nothing for BGP processes that peer exclusively via listen ranges.
+
 | Query | Example |
 |-------|---------|
 | List interfaces | `list interfaces` / `list interfaces in VRF CUST-A` |

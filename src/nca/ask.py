@@ -8,6 +8,9 @@ from nca.analyze import analyze
 from nca.models import DeviceConfig, Severity
 
 HELP_TEXT = """Supported queries:
+  (answers come from the config file only -- no live/runtime device state,
+  and BGP neighbors must be explicit "neighbor <address>" statements;
+  dynamic/listen-range peering is not parsed)
   list interfaces [in VRF <name>]
   show vrf / show vrfs
   show bgp / show bgp summary
