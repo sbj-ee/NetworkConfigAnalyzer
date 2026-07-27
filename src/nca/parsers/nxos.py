@@ -126,7 +126,7 @@ class NxosParser:
             if mode is None and line_has_child(obj, r"(?i)^\s*switchport\s*$"):
                 mode = "switchport"
             bundle, bundle_mode, lacp_period = parse_bundle_fields(obj)
-            if re.match(r"(?i)^port-channel\d+", name):
+            if re.match(r"(?i)^port-channel\d+$", name):
                 bundle = name
             ipv4 = child_values(
                 obj, r"(?i)^\s*ip\s+address\s+(\S+(?:\s+\S+)?)"

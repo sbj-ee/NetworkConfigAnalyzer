@@ -75,6 +75,7 @@ def analyze_cmd(
         console.print_json(json.dumps(payload, indent=2))
         return
 
+    _print_warnings(device)
     _print_report(device)
 
 
@@ -93,6 +94,7 @@ def ask_cmd(
         err_console.print(f"[red]Error:[/red] {exc}")
         raise typer.Exit(code=2) from exc
 
+    _print_warnings(device)
     answer = ask(device, question)
     console.print(answer)
     if answer.startswith("Unrecognized"):
@@ -120,6 +122,11 @@ def redact_cmd(
 def help_ask_cmd() -> None:
     """Show supported ask query forms."""
     console.print(HELP_TEXT)
+
+
+def _print_warnings(device) -> None:
+    for warning in device.warnings:
+        err_console.print(Panel.fit(f"[yellow]{warning}[/yellow]", title="Warning"))
 
 
 def _print_report(device) -> None:

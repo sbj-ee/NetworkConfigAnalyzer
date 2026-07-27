@@ -52,6 +52,41 @@ def test_iosxr_bundle_coverage(iosxr_text):
     assert "LAG-UNDEFINED" in rules or "LAG-NO-MEMBERS" in rules
 
 
+def test_bundle_subinterface_not_treated_as_lag():
+    text = """\
+hostname TEST-RTR
+!
+interface Bundle-Ether14
+ description CORE-LINK
+!
+interface Bundle-Ether14.1003
+ description CUST-A-VLAN1003
+ vrf CUST-A
+ encapsulation dot1q 1003
+ ipv4 address 10.5.5.1 255.255.255.252
+!
+interface FourHundredGigE0/0/0/14
+ bundle id 14 mode active
+!
+interface FourHundredGigE0/0/0/17
+ bundle id 14 mode active
+!
+"""
+    device = build_device(text, platform="iosxr")
+    lags = {lag.name: lag for lag in device.lags}
+
+    assert list(lags) == ["Bundle-Ether14"]
+    assert set(lags["Bundle-Ether14"].members) == {
+        "FourHundredGigE0/0/0/14",
+        "FourHundredGigE0/0/0/17",
+    }
+
+    rules = {f.rule_id for f in device.findings}
+    assert "LAG-NO-MEMBERS" not in rules
+    assert "LAG-SINGLE-MEMBER" not in rules
+    assert "LAG-ORPHAN-MEMBER" not in rules
+
+
 def test_nxos_portchannel_and_bgp(nxos_text):
     device = build_device(nxos_text, platform="nxos")
     lags = {lag.name.lower(): lag for lag in device.lags}

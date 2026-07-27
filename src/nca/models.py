@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass, field
 from enum import Enum
 from typing import Any
 
-_LAG_NAME = re.compile(r"(?i)^(Bundle-Ether|port-channel)\d+")
+_LAG_NAME = re.compile(r"(?i)^(Bundle-Ether|port-channel)\d+$")
 
 
 class Platform(str, Enum):
@@ -300,6 +300,7 @@ class DeviceConfig:
     has_aaa: bool = False
     snmp_communities: int = 0
     findings: list[Finding] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
     redacted_text: str = ""
 
     def inventory_counts(self) -> dict[str, int]:

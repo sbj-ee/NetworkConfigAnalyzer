@@ -67,6 +67,34 @@ def detect_platform(text: str) -> Platform:
     return Platform.IOSXR
 
 
+def detect_flat_config(text: str) -> bool:
+    """Detect "flat" grammar dumps (e.g. IOS-XR `show running-config formal`).
+
+    That output repeats the full command path on every line instead of the
+    normal indented parent/child block style, e.g.
+    `interface FourHundredGigE0/0/0/14 bundle id 14 mode active` on one line
+    rather than `bundle id 14 mode active` indented under `interface ...`.
+    Parsing relies entirely on indentation to find child commands, so a flat
+    dump silently yields empty inventories (no LAG members, BGP neighbor
+    address-families, OSPF interfaces, ACL entries, etc.) instead of an error.
+    """
+    lines = [
+        line
+        for line in text.splitlines()
+        if line.strip() and not line.strip().startswith("!")
+    ]
+    if len(lines) < 20:
+        return False
+
+    indented = sum(1 for line in lines if line[:1] in (" ", "\t"))
+    indented_ratio = indented / len(lines)
+
+    flat_interface_hits = len(re.findall(r"(?im)^interface\s+\S+\s+\S+", text))
+    flat_bgp_hits = len(re.findall(r"(?im)^router\s+bgp\s+\d+\s+\S+", text))
+
+    return indented_ratio < 0.05 and (flat_interface_hits >= 2 or flat_bgp_hits >= 1)
+
+
 def resolve_platform(text: str, platform: str = "auto") -> Platform:
     """Resolve CLI platform option to a Platform enum."""
     key = platform.strip().lower()

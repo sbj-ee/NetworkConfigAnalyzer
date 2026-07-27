@@ -119,6 +119,8 @@ All queries answer from the **config file only** — there is no device connecti
 
 BGP neighbor parsing only recognizes explicit static `neighbor <address>` statements. Dynamic/passive peering configured via `bgp listen range <prefix> neighbor-group <name>` (IOS-XR) or equivalent subnet-based dynamic-capable neighbors is **not** parsed, so `show bgp neighbors` will return nothing for BGP processes that peer exclusively via listen ranges.
 
+Parsing relies on standard indented `show running-config` output. IOS-XR's `show running-config formal` (a flat dump that repeats the full command path on every line instead of indenting child commands) is not supported and will silently yield empty inventories for anything nested — LAG members, BGP neighbor details, OSPF interfaces, ACL entries, etc. `nca` detects this pattern heuristically and prints a warning; re-collect with plain `show running-config` if you see it.
+
 | Query | Example |
 |-------|---------|
 | List interfaces | `list interfaces` / `list interfaces in VRF CUST-A` |

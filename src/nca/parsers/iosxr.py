@@ -138,7 +138,7 @@ class IosXrParser:
             )
             ipv6 = child_values(obj, r"(?i)^\s*ipv6\s+address\s+(\S+)")
             bundle, bundle_mode, lacp_period = parse_bundle_fields(obj)
-            if re.match(r"(?i)^Bundle-Ether\d+", name):
+            if re.match(r"(?i)^Bundle-Ether\d+$", name):
                 bundle = name
             interfaces.append(
                 Interface(
